@@ -1,0 +1,54 @@
+version: "3.9"
+
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./raksha.db
+      - JWT_SECRET=change-this-in-production-please
+      - EVIDENCE_DIR=./evidence_store
+    volumes:
+      - backend_data:/app
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8000
+    depends_on:
+      - backend
+
+  # ---- Pilot-scale services (Section 15: "Kubernetes ... managed Postgres,
+  # managed Neo4j Aura for production graph workloads"). Not required for the
+  # hackathon demo (backend defaults to SQLite + in-process networkx graph),
+  # but included here, wired via env vars, for teams that want to point the
+  # backend at real Postgres/Redis for a closer-to-production run. ----
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=raksha
+      - POSTGRES_PASSWORD=raksha
+      - POSTGRES_DB=raksha_shield
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    profiles: ["pilot-scale"]
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    profiles: ["pilot-scale"]
+
+volumes:
+  backend_data:
+  postgres_data:
